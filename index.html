@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>LMS - Presentation Layer</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 24px; background:#f7f8fb; color:#111; }
+    h1 { margin-bottom: 8px; }
+    .container { max-width: 900px; margin: 0 auto; background: #fff; padding: 18px; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,0.06); }
+    .row { display:flex; gap:12px; flex-wrap:wrap; }
+    .card { background:#fbfcff; padding:12px; border-radius:6px; border:1px solid #e8edf5; width:100%; box-sizing:border-box; }
+    .card.half { width:48%; }
+    label { display:block; margin-top:8px; font-weight:600; font-size:14px; }
+    input[type="text"], input[type="date"], select { width:100%; padding:8px; margin-top:6px; border:1px solid #d6dce9; border-radius:4px; }
+    button { padding:8px 12px; margin-top:10px; border-radius:6px; border: none; background:#2563eb; color:#fff; cursor:pointer; }
+    button.secondary { background:#6b7280; }
+    pre { background:#0b1220; color:#e6eef8; padding:12px; border-radius:6px; overflow:auto; }
+    .list { margin-top:12px; max-height:240px; overflow:auto; border-top:1px dashed #e6eef8; padding-top:10px; }
+    small.note { color:#475569; }
+    @media (max-width:720px){ .card.half { width:100%; } .row{ flex-direction:column; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Learning Management System — UI</h1>
+    <p class="note">This is a simple frontend prototype. It expects API endpoints like <code>/api/students</code>, <code>/api/courses</code>, <code>/api/enrollments</code>. If you don't have a backend yet, the UI will still work using local in-memory arrays.</p>
+
+    <div class="row">
+      <div class="card half">
+        <h3>Register Student</h3>
+        <label for="stu-id">Student ID</label>
+        <input id="stu-id" type="text" placeholder="e.g. S101" />
+        <label for="stu-name">Name</label>
+        <input id="stu-name" type="text" placeholder="Student full name" />
+        <button id="btn-register">Register</button>
+        <div id="register-msg"></div>
+      </div>
+
+      <div class="card half">
+        <h3>Add Course</h3>
+        <label for="course-id">Course ID</label>
+        <input id="course-id" type="text" placeholder="e.g. CSE101" />
+        <label for="course-name">Course Name</label>
+        <input id="course-name" type="text" placeholder="Intro to Programming" />
+        <button id="btn-add-course">Add Course</button>
+        <div id="course-msg"></div>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:14px;">
+      <div class="card half">
+        <h3>Enroll Student in Course</h3>
+        <label for="enroll-stu">Student ID</label>
+        <input id="enroll-stu" type="text" placeholder="S101" />
+        <label for="enroll-course">Course ID</label>
+        <input id="enroll-course" type="text" placeholder="CSE101" />
+        <button id="btn-enroll">Enroll</button>
+        <div id="enroll-msg"></div>
+      </div>
+
+      <div class="card half">
+        <h3>Quick Actions</h3>
+        <button id="btn-view-students" class="secondary">View Students</button>
+        <button id="btn-view-courses" class="secondary">View Courses</button>
+        <button id="btn-view-enroll" class="secondary">View Enrollments</button>
+        <div class="list" id="output-area"></div>
+      </div>
+    </div>
+
+    <hr style="margin:18px 0;" />
+
+    <h3>Notes for Integrating with Backend</h3>
+    <pre>
+Expected API (example):
+GET  /api/students        -> returns [{ student_id, name }, ...]
+POST /api/students        -> body { student_id, name }
+GET  /api/courses
+POST /api/courses         -> body { course_id, course_name }
+GET  /api/enrollments
+POST /api/enrollments     -> body { student_id, course_id }
+
+If your backend uses different routes, update the endpoints in the JS below.
+    </pre>
+  </div>
+
+  <script>
+    // Toggle this to false to call real backend endpoints.
+    const USE_LOCAL = true;
+
+    // local in-memory storage (only if USE_LOCAL = true)
+    const localDB = { students: [], courses: [], enrollments: [] };
+
+    // helper: show output
+    function showOutput(html) {
+      document.getElementById('output-area').innerHTML = html;
+    }
+
+    async function apiGet(path) {
+      if (USE_LOCAL) {
+        if (path === '/api/students') return localDB.students;
+        if (path === '/api/courses') return localDB.courses;
+        if (path === '/api/enrollments') return localDB.enrollments;
+        return [];
+      }
+      const res = await fetch(path);
+      if (!res.ok) throw new Error('Network response not ok');
+      return res.json();
+    }
+
+    async function apiPost(path, body) {
+      if (USE_LOCAL) {
+        if (path === '/api/students') {
+          localDB.students.push(body);
+          return { success: true };
+        }
+        if (path === '/api/courses') {
+          localDB.courses.push(body);
+          return { success: true };
+        }
+        if (path === '/api/enrollments') {
+          localDB.enrollments.push(body);
+          return { success: true };
+        }
+        return { success: false };
+      }
+      const res = await fetch(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      return res.json();
+    }
+
+    // Register student
+    document.getElementById('btn-register').addEventListener('click', async () => {
+      const id = document.getElementById('stu-id').value.trim();
+      const name = document.getElementById('stu-name').value.trim();
+      if (!id || !name) {
+        document.getElementById('register-msg').innerText = 'Please provide both ID and name.';
+        return;
+      }
+      try {
+        const resp = await apiPost('/api/students', { student_id: id, name });
+        document.getElementById('register-msg').innerText = resp.success ? 'Registered.' : 'Failed.';
+        document.getElementById('stu-id').value = '';
+        document.getElementById('stu-name').value = '';
+      } catch (e) {
+        document.getElementById('register-msg').innerText = 'Error: ' + e.message;
+      }
+    });
+
+    // Add course
+    document.getElementById('btn-add-course').addEventListener('click', async () => {
+      const cid = document.getElementById('course-id').value.trim();
+      const cname = document.getElementById('course-name').value.trim();
+      if (!cid || !cname) {
+        document.getElementById('course-msg').innerText = 'Please provide course ID and name.';
+        return;
+      }
+      try {
+        const resp = await apiPost('/api/courses', { course_id: cid, course_name: cname });
+        document.getElementById('course-msg').innerText = resp.success ? 'Course added.' : 'Failed.';
+        document.getElementById('course-id').value = '';
+        document.getElementById('course-name').value = '';
+      } catch (e) {
+        document.getElementById('course-msg').innerText = 'Error: ' + e.message;
+      }
+    });
+
+    // Enroll
+    document.getElementById('btn-enroll').addEventListener('click', async () => {
+      const sid = document.getElementById('enroll-stu').value.trim();
+      const cid = document.getElementById('enroll-course').value.trim();
+      if (!sid || !cid) {
+        document.getElementById('enroll-msg').innerText = 'Please provide both IDs.';
+        return;
+      }
+      try {
+        // optional: validate locally when using localDB
+        if (USE_LOCAL) {
+          const studentFound = localDB.students.some(s => s.student_id === sid);
+          const courseFound = localDB.courses.some(c => c.course_id === cid);
+          if (!studentFound) { document.getElementById('enroll-msg').innerText = 'Student not found.'; return; }
+          if (!courseFound) { document.getElementById('enroll-msg').innerText = 'Course not found.'; return; }
+        }
+        const resp = await apiPost('/api/enrollments', { student_id: sid, course_id: cid });
+        document.getElementById('enroll-msg').innerText = resp.success ? 'Enrolled.' : 'Failed.';
+        document.getElementById('enroll-stu').value = '';
+        document.getElementById('enroll-course').value = '';
+      } catch (e) {
+        document.getElementById('enroll-msg').innerText = 'Error: ' + e.message;
+      }
+    });
+
+    // View lists
+    document.getElementById('btn-view-students').addEventListener('click', async () => {
+      try {
+        const students = await apiGet('/api/students');
+        if (students.length === 0) showOutput('<i>No students yet</i>');
+        else {
+          showOutput('<b>Students</b><ul>' + students.map(s => `<li>${s.student_id} — ${s.name}</li>`).join('') + '</ul>');
+        }
+      } catch (e) { showOutput('Error: ' + e.message); }
+    });
+
+    document.getElementById('btn-view-courses').addEventListener('click', async () => {
+      try {
+        const courses = await apiGet('/api/courses');
+        if (courses.length === 0) showOutput('<i>No courses yet</i>');
+        else {
+          showOutput('<b>Courses</b><ul>' + courses.map(c => `<li>${c.course_id} — ${c.course_name}</li>`).join('') + '</ul>');
+        }
+      } catch (e) { showOutput('Error: ' + e.message); }
+    });
+
+    document.getElementById('btn-view-enroll').addEventListener('click', async () => {
+      try {
+        const enrollments = await apiGet('/api/enrollments');
+        if (enrollments.length === 0) showOutput('<i>No enrollments yet</i>');
+        else {
+          showOutput('<b>Enrollments</b><ul>' + enrollments.map(e => `<li>${e.student_id} enrolled in ${e.course_id}</li>`).join('') + '</ul>');
+        }
+      } catch (e) { showOutput('Error: ' + e.message); }
+    });
+
+    // Example: seed some demo data if using local DB
+    if (USE_LOCAL) {
+      localDB.students.push({ student_id: 'S101', name: 'Alice' });
+      localDB.courses.push({ course_id: 'CSE101', course_name: 'Intro to Programming' });
+      localDB.enrollments.push({ student_id: 'S101', course_id: 'CSE101' });
+    }
+  </script>
+</body>
+</html>
